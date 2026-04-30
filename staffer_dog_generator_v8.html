@@ -1,0 +1,302 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+#app{display:flex;height:100vh;min-height:520px;}
+#panel{width:220px;min-width:220px;background:#111;border-right:0.5px solid #2a2a2a;padding:16px 13px;display:flex;flex-direction:column;gap:11px;overflow-y:auto;}
+#canvasWrap{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;}
+canvas{display:block;image-rendering:crisp-edges;}
+.lbl{color:#999;font-size:10px;letter-spacing:0.07em;text-transform:uppercase;margin-bottom:4px;}
+.row{display:flex;align-items:center;gap:7px;}
+.val{color:#eee;font-size:11px;min-width:36px;text-align:right;}
+input[type=range]{flex:1;height:2px;-webkit-appearance:none;appearance:none;background:#444;border-radius:2px;outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;cursor:pointer;}
+select{background:#222;color:#ddd;border:1px solid #555;border-radius:4px;padding:5px 7px;font-size:11px;width:100%;outline:none;}
+hr{border:none;border-top:0.5px solid #2a2a2a;}
+.sec{color:#777;font-size:10px;letter-spacing:0.07em;text-transform:uppercase;}
+.btn{width:100%;padding:9px 8px;border-radius:5px;font-size:12px;cursor:pointer;letter-spacing:0.03em;display:block;text-align:center;}
+.btn-ghost{background:#1e1e1e;color:#ccc;border:1px solid #555;}
+.btn-ghost:hover{background:#2c2c2c;color:#fff;border-color:#aaa;}
+.btn-ghost.on{background:#2c2c2c;color:#fff;border-color:#fff;}
+.btn-solid{background:#333;color:#fff;border:1px solid #666;}
+.btn-solid:hover{background:#444;border-color:#bbb;}
+.hint{color:#777;font-size:10px;line-height:1.5;min-height:14px;}
+</style>
+<div id="app">
+<div id="panel">
+  <div class="sec">dots</div>
+  <div><div class="lbl">shape</div>
+  <select id="shape"><option value="circle">circle</option><option value="square">square</option><option value="rounded">rounded square</option><option value="diamond">diamond</option><option value="cross">cross</option></select></div>
+  <div><div class="lbl">dot size % <span style="color:#555">(bleed &gt;100)</span></div>
+  <div class="row"><input type="range" id="rR" min="10" max="200" step="1" value="65"><span class="val" id="rRv">65%</span></div></div>
+  <div><div class="lbl">grid cell (px)</div>
+  <div class="row"><input type="range" id="rC" min="4" max="40" step="1" value="9"><span class="val" id="rCv">9px</span></div></div>
+  <hr>
+  <div class="sec">motion</div>
+  <div><div class="lbl">step interval</div>
+  <div class="row"><input type="range" id="rStep" min="30" max="400" step="10" value="120"><span class="val" id="rStepv">120ms</span></div></div>
+  <div><div class="lbl">hold time</div>
+  <div class="row"><input type="range" id="rHold" min="500" max="6000" step="500" value="3000"><span class="val" id="rHoldv">3.0s</span></div></div>
+  <div><div class="lbl">wave</div>
+  <select id="wave"><option value="all" selected>all at once</option><option value="lr">left → right</option><option value="rl">right → left</option><option value="tb">top → bottom</option><option value="bt">bottom → top</option><option value="out">center → out</option><option value="in">out → center</option></select></div>
+  <hr>
+  <div class="sec">appearance</div>
+  <div><div class="lbl">color scheme</div>
+  <select id="scheme"><option value="wb">white on black</option><option value="bw">black on white</option><option value="wt">white on transparent</option><option value="bt2">black on transparent</option></select></div>
+  <div><div class="lbl">export resolution</div>
+  <select id="res"><option value="1">1× preview</option><option value="2" selected>2× HD</option><option value="4">4× 4K</option></select></div>
+  <hr>
+  <div class="sec">playback</div>
+  <button class="btn btn-ghost" id="btnLoop">loop: off</button>
+  <button class="btn btn-ghost" style="margin-top:5px;" id="btnReplay">↺ replay</button>
+  <hr>
+  <div class="sec">export</div>
+  <button class="btn btn-solid" id="btnDownload">⬇ PNG (current frame)</button>
+  <button class="btn btn-solid" style="margin-top:5px;" id="btnDownloadGif">⬇ GIF (full animation)</button>
+  <div class="hint" id="gifStatus"></div>
+</div>
+<div id="canvasWrap"><canvas id="c"></canvas></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/omggif@1.0.10/omggif.js"></script>
+<script>
+const SD=[[3,25],[4,25],[5,25],[6,25],[10,25],[11,25],[12,25],[13,25],[14,25],[15,25],[16,25],[21,25],[27,25],[28,25],[29,25],[30,25],[31,25],[32,25],[33,25],[35,25],[36,25],[37,25],[38,25],[39,25],[40,25],[41,25],[42,25],[44,25],[45,25],[46,25],[47,25],[48,25],[49,25],[50,25],[53,25],[54,25],[55,25],[56,25],[57,25],[2,26],[7,26],[13,26],[20,26],[22,26],[27,26],[35,26],[44,26],[53,26],[58,26],[1,27],[13,27],[19,27],[23,27],[27,27],[35,27],[44,27],[53,27],[59,27],[1,28],[13,28],[19,28],[23,28],[27,28],[35,28],[44,28],[53,28],[59,28],[1,29],[13,29],[18,29],[24,29],[27,29],[35,29],[44,29],[53,29],[58,29],[2,30],[3,30],[4,30],[5,30],[6,30],[13,30],[18,30],[24,30],[27,30],[28,30],[29,30],[30,30],[31,30],[35,30],[36,30],[37,30],[38,30],[39,30],[40,30],[44,30],[45,30],[46,30],[47,30],[48,30],[53,30],[54,30],[55,30],[56,30],[57,30],[7,31],[13,31],[18,31],[19,31],[20,31],[21,31],[22,31],[23,31],[24,31],[27,31],[35,31],[44,31],[53,31],[55,31],[7,32],[13,32],[18,32],[24,32],[27,32],[35,32],[44,32],[53,32],[56,32],[7,33],[13,33],[18,33],[24,33],[27,33],[35,33],[44,33],[53,33],[57,33],[1,34],[6,34],[13,34],[18,34],[24,34],[27,34],[35,34],[44,34],[53,34],[58,34],[2,35],[3,35],[4,35],[5,35],[13,35],[18,35],[24,35],[27,35],[35,35],[44,35],[45,35],[46,35],[47,35],[48,35],[49,35],[50,35],[53,35],[59,35]];
+const DD=[[31,24],[31,25],[32,25],[33,25],[34,25],[35,25],[31,26],[32,26],[33,26],[34,26],[35,26],[30,27],[31,27],[32,27],[33,27],[23,28],[28,28],[29,28],[30,28],[31,28],[32,28],[23,29],[24,29],[25,29],[26,29],[27,29],[28,29],[29,29],[30,29],[31,29],[32,29],[24,30],[25,30],[26,30],[27,30],[28,30],[29,30],[30,30],[31,30],[32,30],[24,31],[25,31],[26,31],[27,31],[28,31],[29,31],[30,31],[31,31],[32,31],[24,32],[25,32],[26,32],[31,32],[32,32],[24,33],[25,33],[31,33],[32,33],[24,34],[25,34],[31,34],[32,34]];
+
+const GRID=60;
+const cv=document.getElementById('c');
+const ctx=cv.getContext('2d');
+let CELL=9,DOTPCT=0.65,STEP_MS=120,HOLD_MS=3000,waveDir='all',scheme='wb',shape='circle',exportRes=2;
+let looping=false,phase='holdS',lastTime=0,holdStart=0,dir=1,rafId=null,frames=[],frameIdx=0;
+
+function resizeCanvas(){
+  const wrap=document.getElementById('canvasWrap');
+  const ls=GRID*CELL;
+  cv.width=ls*exportRes; cv.height=ls*exportRes;
+  const disp=Math.min(wrap.clientWidth-10,wrap.clientHeight-10,ls);
+  cv.style.width=disp+'px'; cv.style.height=disp+'px';
+  ctx.setTransform(1,0,0,1,0,0); ctx.scale(exportRes,exportRes);
+}
+function drawDot(oc,x,y){
+  const r=(CELL*DOTPCT)/2,cx=x*CELL+CELL/2,cy=y*CELL+CELL/2;
+  if(shape==='circle'){oc.beginPath();oc.arc(cx,cy,r,0,Math.PI*2);oc.fill();}
+  else if(shape==='square'){oc.fillRect(cx-r,cy-r,r*2,r*2);}
+  else if(shape==='rounded'){const rr=Math.min(r*0.35,r*0.49);oc.beginPath();oc.roundRect(cx-r,cy-r,r*2,r*2,rr);oc.fill();}
+  else if(shape==='diamond'){oc.beginPath();oc.moveTo(cx,cy-r);oc.lineTo(cx+r,cy);oc.lineTo(cx,cy+r);oc.lineTo(cx-r,cy);oc.closePath();oc.fill();}
+  else if(shape==='cross'){const t=r*0.38;oc.fillRect(cx-t,cy-r,t*2,r*2);oc.fillRect(cx-r,cy-t,r*2,t*2);}
+}
+function getBg(){if(scheme==='wb')return[0,0,0];if(scheme==='bw')return[240,240,240];if(scheme==='wt')return null;return null;}
+function getFgRGB(){return(scheme==='wb'||scheme==='wt')?[255,255,255]:[0,0,0];}
+function getBgCSS(){if(scheme==='wb')return'#000';if(scheme==='bw')return'#fff';return null;}
+function getFgCSS(){return(scheme==='wb'||scheme==='wt')?'#fff':'#000';}
+function updateWrapBg(){
+  const wrap=document.getElementById('canvasWrap');
+  if(scheme==='wb')wrap.style.background='#000';
+  else if(scheme==='bw')wrap.style.background='#f0f0f0';
+  else if(scheme==='wt')wrap.style.background='repeating-conic-gradient(#333 0% 25%,#222 0% 50%) 0 0/16px 16px';
+  else wrap.style.background='repeating-conic-gradient(#ddd 0% 25%,#ccc 0% 50%) 0 0/16px 16px';
+}
+function renderDots(dots,oc){
+  oc=oc||ctx;
+  const ls=GRID*CELL,bg=getBgCSS();
+  if(bg){oc.fillStyle=bg;oc.fillRect(0,0,ls,ls);}else{oc.clearRect(0,0,ls,ls);}
+  oc.fillStyle=getFgCSS();
+  dots.forEach(([x,y])=>drawDot(oc,x,y));
+}
+function wavePri(x,y,d){
+  if(d==='lr')return x;if(d==='rl')return 59-x;if(d==='tb')return y;if(d==='bt')return 59-y;
+  if(d==='out')return Math.sqrt((x-29.5)**2+(y-29.5)**2);
+  if(d==='in')return 60-Math.sqrt((x-29.5)**2+(y-29.5)**2);
+  return 0;
+}
+function buildFrames(fromDots,toDots,wd){
+  const from=[...fromDots],to=[...toDots];
+  const maxN=Math.max(from.length,to.length);
+  while(from.length<maxN)from.push([...fromDots[Math.floor(Math.random()*fromDots.length)]]);
+  const toPad=[...to];
+  while(toPad.length<maxN)toPad.push([...toDots[Math.floor(Math.random()*toDots.length)]]);
+  from.sort((a,b)=>wavePri(a[0],a[1],wd)-wavePri(b[0],b[1],wd));
+  const used=new Array(toPad.length).fill(false),pairs=[];
+  from.forEach(([fx,fy])=>{
+    let best=-1,bd=Infinity;
+    toPad.forEach(([tx,ty],i)=>{if(used[i])return;const d=Math.abs(tx-fx)+Math.abs(ty-fy);if(d<bd){bd=d;best=i;}});
+    used[best]=true;
+    pairs.push({fx,fy,tx:toPad[best][0],ty:toPad[best][1],pri:wavePri(fx,fy,wd)});
+  });
+  const pris=pairs.map(p=>p.pri),minP=Math.min(...pris),maxP=Math.max(...pris),rng=maxP-minP||1;
+  const MAX_OFF=(wd==='all')?0:18;
+  pairs.forEach(p=>{p.start=Math.round(((p.pri-minP)/rng)*MAX_OFF);});
+  const maxSteps=pairs.reduce((m,p)=>Math.max(m,p.start+Math.abs(p.tx-p.fx)+Math.abs(p.ty-p.fy)),0)+1;
+  const state=pairs.map(p=>({x:p.fx,y:p.fy}));
+  const frs=[];
+  for(let tick=0;tick<=maxSteps;tick++){
+    pairs.forEach((p,i)=>{
+      if(tick<p.start)return;
+      const s=state[i];
+      if(s.x===p.tx&&s.y===p.ty)return;
+      if(s.x!==p.tx)s.x+=Math.sign(p.tx-s.x);
+      else if(s.y!==p.ty)s.y+=Math.sign(p.ty-s.y);
+    });
+    frs.push(state.map(s=>[s.x,s.y]));
+  }
+  return frs;
+}
+function getCurrentDots(){
+  if(phase==='holdS'||phase==='holdS2')return SD;
+  if(phase==='holdD')return DD;
+  return frames[frameIdx]||SD;
+}
+function tick(ts){
+  if(!lastTime)lastTime=ts;
+  const dt=ts-lastTime;
+  renderDots(getCurrentDots());
+  if(phase==='holdS'||phase==='holdS2'){
+    if(!holdStart)holdStart=ts;
+    if(ts-holdStart>=HOLD_MS){holdStart=0;frames=buildFrames(SD,DD,waveDir);frameIdx=0;phase='morph';lastTime=ts;dir=1;}
+  }else if(phase==='holdD'){
+    if(!holdStart)holdStart=ts;
+    if(ts-holdStart>=HOLD_MS&&looping){holdStart=0;frames=buildFrames(DD,SD,waveDir);frameIdx=0;phase='morphBack';lastTime=ts;dir=-1;}
+  }else if(phase==='morph'||phase==='morphBack'){
+    if(dt>=STEP_MS){lastTime=ts;frameIdx=Math.min(frameIdx+1,frames.length-1);}
+    if(frameIdx>=frames.length-1){phase=(phase==='morph')?'holdD':'holdS2';holdStart=0;}
+  }
+  rafId=requestAnimationFrame(tick);
+}
+function restart(){
+  if(rafId)cancelAnimationFrame(rafId);
+  frameIdx=0;phase='holdS';lastTime=0;holdStart=0;dir=1;frames=[];
+  resizeCanvas();updateWrapBg();
+  rafId=requestAnimationFrame(tick);
+}
+restart();
+
+function ctrl(id,fn){const el=document.getElementById(id);el.addEventListener('input',fn);el.addEventListener('change',fn);}
+ctrl('shape',e=>{shape=e.target.value;});
+ctrl('rR',e=>{DOTPCT=parseInt(e.target.value)/100;document.getElementById('rRv').textContent=e.target.value+'%';});
+ctrl('rC',e=>{CELL=parseInt(e.target.value);document.getElementById('rCv').textContent=CELL+'px';resizeCanvas();});
+ctrl('rStep',e=>{STEP_MS=parseInt(e.target.value);document.getElementById('rStepv').textContent=STEP_MS+'ms';});
+ctrl('rHold',e=>{HOLD_MS=parseInt(e.target.value);document.getElementById('rHoldv').textContent=(HOLD_MS/1000).toFixed(1)+'s';});
+ctrl('wave',e=>{waveDir=e.target.value;});
+ctrl('scheme',e=>{scheme=e.target.value;updateWrapBg();});
+ctrl('res',e=>{exportRes=parseInt(e.target.value);resizeCanvas();});
+
+const btnLoop=document.getElementById('btnLoop');
+btnLoop.addEventListener('click',()=>{
+  looping=!looping;btnLoop.textContent=looping?'loop: on':'loop: off';btnLoop.classList.toggle('on',looping);
+  if(looping&&phase==='holdD')holdStart=0;
+});
+document.getElementById('btnReplay').addEventListener('click',restart);
+document.getElementById('btnDownload').addEventListener('click',()=>{
+  const a=document.createElement('a');a.download='staffer-frame.png';a.href=cv.toDataURL('image/png');a.click();
+});
+
+// Pure JS GIF encoder using omggif — no workers needed
+document.getElementById('btnDownloadGif').addEventListener('click',()=>{
+  const status=document.getElementById('gifStatus');
+  if(typeof GifWriter==='undefined'){status.textContent='Encoder not loaded yet, try again.';return;}
+
+  status.textContent='Building frames…';
+  if(rafId)cancelAnimationFrame(rafId);
+
+  const ls=GRID*CELL, ps=Math.min(ls*exportRes, 540); // cap at 540px for GIF file size
+  const scale=ps/ls;
+
+  const off=document.createElement('canvas');
+  off.width=ps; off.height=ps;
+  const oc=off.getContext('2d');
+
+  function renderOff(dots){
+    const bg=getBgCSS();
+    oc.setTransform(1,0,0,1,0,0);
+    oc.scale(scale,scale);
+    if(bg){oc.fillStyle=bg;oc.fillRect(0,0,ls,ls);}else{oc.clearRect(0,0,ls,ls);}
+    oc.fillStyle=getFgCSS();
+    dots.forEach(([x,y])=>drawDot(oc,x,y));
+  }
+
+  // Build palette: 2 colours + optional transparent
+  const transparent=(scheme==='wt'||scheme==='bt2');
+  const bgRGB=getBg();
+  const fgRGB=getFgRGB();
+
+  // palette must be power of 2, minimum 2 entries
+  // index 0 = bg (or transparent), index 1 = fg
+  const palette=new Uint8Array(256*3);
+  if(transparent){
+    palette[0]=0;palette[1]=0;palette[2]=0; // transparent slot
+  }else{
+    palette[0]=bgRGB[0];palette[1]=bgRGB[1];palette[2]=bgRGB[2];
+  }
+  palette[3]=fgRGB[0];palette[4]=fgRGB[1];palette[5]=fgRGB[2];
+
+  const buf=new Uint8Array(ps*ps*frameCount()*4+1024*100);
+  const gw=new GifWriter(buf,ps,ps,{loop:0,palette});
+
+  function getPixelIndex(dots){
+    // Render to offscreen then read pixels
+    renderOff(dots);
+    const imgData=oc.getImageData(0,0,ps,ps).data;
+    const idx=new Uint8Array(ps*ps);
+    const fR=fgRGB[0],fG=fgRGB[1],fB=fgRGB[2];
+    for(let i=0;i<ps*ps;i++){
+      const r=imgData[i*4],g=imgData[i*4+1],b=imgData[i*4+2],a=imgData[i*4+3];
+      if(transparent&&a<128){idx[i]=0;}
+      else if(Math.abs(r-fR)<40&&Math.abs(g-fG)<40&&Math.abs(b-fB)<40){idx[i]=1;}
+      else{idx[i]=0;}
+    }
+    return idx;
+  }
+
+  function frameCount(){
+    const hc=Math.max(2,Math.round(HOLD_MS/STEP_MS));
+    const mf=buildFrames(SD,DD,waveDir);
+    const mb=buildFrames(DD,SD,waveDir);
+    return hc*2+mf.length+(looping?mb.length:0);
+  }
+
+  const delayCs=Math.round(STEP_MS/10); // GIF delay in centiseconds
+  const holdCs=Math.round(HOLD_MS/10);
+  const opts=transparent?{delay:delayCs,transparent:0}:{delay:delayCs};
+  const holdOpts=transparent?{delay:holdCs,transparent:0}:{delay:holdCs};
+
+  const mf=buildFrames(SD,DD,waveDir);
+  const mb=buildFrames(DD,SD,waveDir);
+  const hc=Math.max(2,Math.round(HOLD_MS/STEP_MS));
+
+  let written=0;
+  const totalFrames=hc+mf.length+hc+(looping?mb.length:0);
+
+  function addFrame(dots,isHold){
+    const pixels=getPixelIndex(dots);
+    gw.addFrame(0,0,ps,ps,pixels,isHold?holdOpts:opts);
+    written++;
+    if(written%5===0) status.textContent=`Encoding… ${Math.round(written/totalFrames*100)}%`;
+  }
+
+  // Use setTimeout to avoid blocking UI
+  const allFrames=[];
+  for(let i=0;i<hc;i++) allFrames.push({dots:SD,hold:true});
+  mf.forEach(d=>allFrames.push({dots:d,hold:false}));
+  for(let i=0;i<hc;i++) allFrames.push({dots:DD,hold:true});
+  if(looping) mb.forEach(d=>allFrames.push({dots:d,hold:false}));
+
+  let fi=0;
+  function processNext(){
+    if(fi>=allFrames.length){
+      // Done — create blob and download
+      const used=gw.end();
+      const blob=new Blob([buf.subarray(0,used)],{type:'image/gif'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download='staffer-dog.gif';a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+      status.textContent='Done!';
+      setTimeout(()=>{status.textContent='';},3000);
+      restart();
+      return;
+    }
+    addFrame(allFrames[fi].dots,allFrames[fi].hold);
+    fi++;
+    setTimeout(processNext,0);
+  }
+  processNext();
+});
+</script>
